@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Treinos da Semana — 5 Abas (Dark Mode)</title>
+  <style>
+    :root{
+      --accent:#2b8aef;
+      --bg:#0f1116;
+      --card:#1b1f29;
+      --text:#e0e6ee;
+      --muted:#a0a7b3;
+      --border:#2b2f3a;
+    }
+    *{box-sizing:border-box;transition:background-color .3s,color .3s,border-color .3s}
+    body{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg); color:var(--text)}
+    .app{max-width:920px;margin:36px auto;padding:20px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0;color:var(--text)}
+    .tabs{display:flex;gap:6px;margin-bottom:18px}
+    .tab{background:transparent;border:1px solid var(--border);padding:8px 12px;border-radius:8px;cursor:pointer;color:var(--text)}
+    .tab.active{background:var(--accent);color:#fff;border-color:transparent;box-shadow:0 6px 18px rgba(43,138,239,.32)}
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:12px}
+    .form-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+    input,select,button,textarea{font-size:14px;padding:8px;border-radius:8px;border:1px solid var(--border);background:#141821;color:var(--text)}
+    input:focus,textarea:focus,select:focus{outline:2px solid rgba(43,138,239,.4)}
+    button.primary{background:var(--accent);color:#fff;border:none;padding:10px 12px;cursor:pointer}
+    ul.list{list-style:none;padding:0;margin:0}
+    li.item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;border:1px solid var(--border);margin-bottom:8px;background:#171b25}
+    .meta{font-size:13px;color:var(--text)}
+    .actions button{margin-left:6px;background:#2a2f3a;color:var(--text);border:1px solid var(--border);padding:6px 10px;border-radius:6px;cursor:pointer}
+    .actions button:hover{background:#353b47}
+    .small{font-size:13px;color:var(--muted)}
+    .controls{display:flex;gap:8px;margin-top:12px}
+    footer{margin-top:14px;font-size:13px;color:var(--muted)}
+    @media (max-width:860px){.grid{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Montador de Treinos — 5 dias (Modo Escuro)</h1>
+      <div class="small">Salvo automaticamente no navegador (localStorage)</div>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Dias de treino">
+      <button class="tab active" data-day="seg">Segunda</button>
+      <button class="tab" data-day="ter">Terça</button>
+      <button class="tab" data-day="qua">Quarta</button>
+      <button class="tab" data-day="qui">Quinta</button>
+      <button class="tab" data-day="sex">Sexta</button>
+    </div>
+
+    <div class="card grid">
+      <div>
+        <h3 id="title-dia">Treino - Segunda</h3>
+        <div id="lista" aria-live="polite"></div>
+      </div>
+
+      <aside>
+        <div class="card">
+          <h4>Adicionar exercício</h4>
+          <div class="form-row">
+            <input id="input-exercicio" placeholder="Ex: Supino" />
+          </div>
+          <div class="form-row">
+            <input id="input-series" placeholder="Séries (ex: 3x)" />
+            <input id="input-reps" placeholder="Repetições (ex: 8-12)" />
+          </div>
+          <div class="form-row">
+            <select id="input-enfoque">
+              <option value="forca">Força</option>
+              <option value="hipertrofia">Hipertrofia</option>
+              <option value="cardio">Cardio</option>
+              <option value="mobilidade">Mobilidade</option>
+            </select>
+            <button class="primary" id="btn-add">Adicionar</button>
+          </div>
+
+          <hr />
+
+          <h4>Exportar / Salvar</h4>
+          <div class="controls">
+            <button id="btn-export-json">Exportar JSON</button>
+            <button id="btn-export-txt">Exportar TXT</button>
+            <button id="btn-print">Imprimir / Salvar como PDF</button>
+          </div>
+
+          <div style="margin-top:10px">
+            <button id="btn-clear-day">Limpar dia</button>
+            <button id="btn-clear-all">Limpar tudo</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer>Dica: use o botão "Imprimir" e escolha "Salvar como PDF" no seu navegador para gerar um documento.</footer>
+  </div>
+
+  <script>
+    const tabs = document.querySelectorAll('.tab');
+    const titleDia = document.getElementById('title-dia');
+    const lista = document.getElementById('lista');
+    const inputEx = document.getElementById('input-exercicio');
+    const inputSeries = document.getElementById('input-series');
+    const inputReps = document.getElementById('input-reps');
+    const inputEnfoque = document.getElementById('input-enfoque');
+    const btnAdd = document.getElementById('btn-add');
+    const btnExpJson = document.getElementById('btn-export-json');
+    const btnExpTxt = document.getElementById('btn-export-txt');
+    const btnPrint = document.getElementById('btn-print');
+    const btnClearDay = document.getElementById('btn-clear-day');
+    const btnClearAll = document.getElementById('btn-clear-all');
+
+    const days = ['seg','ter','qua','qui','sex'];
+    let active = 'seg';
+
+    function loadData(){
+      const raw = localStorage.getItem('treinos-5dias');
+      return raw? JSON.parse(raw) : {seg:[],ter:[],qua:[],qui:[],sex:[]};
+    }
+
+    function saveData(data){
+      localStorage.setItem('treinos-5dias', JSON.stringify(data));
+    }
+
+    function render(){
+      const data = loadData();
+      titleDia.textContent = `Treino - ${label(active)}`;
+      const arr = data[active] || [];
+      if(arr.length === 0){
+        lista.innerHTML = '<div class="card" style="padding:12px">Nenhum exercício. Adicione ao lado.</div>';
+        return;
+      }
+      const ul = document.createElement('ul'); ul.className='list';
+      arr.forEach((ex, idx)=>{
+        const li = document.createElement('li'); li.className='item';
+        const left = document.createElement('div');
+        left.innerHTML = `<div class="meta"><strong>${escapeHtml(ex.nome)}</strong> <span class="small">(${escapeHtml(ex.enfoque)})</span></div><div class="small">${escapeHtml(ex.series)} ${escapeHtml(ex.reps)}</div>`;
+        const actions = document.createElement('div'); actions.className='actions';
+        const btnEdit = document.createElement('button'); btnEdit.textContent='Editar';
+        btnEdit.onclick = ()=>editItem(idx);
+        const btnDel = document.createElement('button'); btnDel.textContent='Excluir';
+        btnDel.onclick = ()=>{ if(confirm('Remover exercício?')){ removeItem(idx); } };
+        actions.appendChild(btnEdit); actions.appendChild(btnDel);
+        li.appendChild(left); li.appendChild(actions);
+        ul.appendChild(li);
+      });
+      lista.innerHTML=''; lista.appendChild(ul);
+    }
+
+    function label(day){
+      return {seg:'Segunda',ter:'Terça',qua:'Quarta',qui:'Quinta',sex:'Sexta'}[day]||day;
+    }
+
+    tabs.forEach(t=> t.addEventListener('click', ()=>{
+      tabs.forEach(x=>x.classList.remove('active'));
+      t.classList.add('active');
+      active = t.dataset.day;
+      render();
+    }));
+
+    function addItem(){
+      const nome = inputEx.value.trim();
+      if(!nome){ alert('Digite o nome do exercício'); inputEx.focus(); return; }
+      const ex = {nome, series: inputSeries.value.trim()||'-', reps: inputReps.value.trim()||'-', enfoque: inputEnfoque.value};
+      const data = loadData(); data[active].push(ex); saveData(data); clearForm(); render();
+    }
+
+    function removeItem(idx){
+      const data = loadData(); data[active].splice(idx,1); saveData(data); render();
+    }
+
+    function editItem(idx){
+      const data = loadData(); const ex = data[active][idx];
+      const novo = prompt('Edite (nome - séries - repetições)\nExemplo: Supino | 3x | 8-12', ex.nome + ' | ' + ex.series + ' | ' + ex.reps);
+      if(novo === null) return;
+      const parts = novo.split('|').map(p=>p.trim());
+      if(parts.length >= 1) ex.nome = parts[0]||ex.nome;
+      if(parts.length >= 2) ex.series = parts[1]||ex.series;
+      if(parts.length >= 3) ex.reps = parts[2]||ex.reps;
+      saveData(data); render();
+    }
+
+    function clearForm(){ inputEx.value=''; inputSeries.value=''; inputReps.value=''; inputEx.focus(); }
+
+    btnAdd.addEventListener('click', addItem);
+    inputEx.addEventListener('keydown', e=>{ if(e.key==='Enter') addItem(); });
+
+    btnExpJson.addEventListener('click', ()=>{
+      const data = loadData(); const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      downloadBlob(blob, 'treinos-5dias.json');
+    });
+
+    btnExpTxt.addEventListener('click', ()=>{
+      const data = loadData();
+      let out = '';
+      days.forEach(d=>{
+        out += `--- ${label(d)} ---\n`;
+        (data[d]||[]).forEach((ex,i)=>{ out += `${i+1}. ${ex.nome} — ${ex.series} ${ex.reps} [${ex.enfoque}]\n`; });
+        out += '\n';
+      });
+      const blob = new Blob([out], {type:'text/plain'});
+      downloadBlob(blob, 'treinos-5dias.txt');
+    });
+
+    btnPrint.addEventListener('click', ()=>{ window.print(); });
+
+    btnClearDay.addEventListener('click', ()=>{
+      if(!confirm('Limpar todos os exercícios deste dia?')) return;
+      const data = loadData(); data[active]=[]; saveData(data); render();
+    });
+
+    btnClearAll.addEventListener('click', ()=>{
+      if(!confirm('Limpar todos os dados (todos os dias)?')) return;
+      localStorage.removeItem('treinos-5dias'); render();
+    });
+
+    function downloadBlob(blob, filename){
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+
+    function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+
+    render();
+  </script>
+</body>
+</html>
